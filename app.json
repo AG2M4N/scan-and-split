@@ -1,0 +1,48 @@
+{
+  "expo": {
+    "name": "Bill Split",
+    "slug": "bill-split",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "splash": {
+      "backgroundColor": "#F7F5F1"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#F7F5F1"
+      },
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.READ_CONTACTS",
+        "android.permission.READ_MEDIA_IMAGES",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.WRITE_CONTACTS"
+      ],
+      "package": "com.billsplit.app"
+    },
+    "plugins": [
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow Bill Split to access your photos to scan receipts.",
+          "cameraPermission": "Allow Bill Split to use your camera to scan receipts."
+        }
+      ],
+      [
+        "expo-contacts",
+        {
+          "contactsPermission": "Allow Bill Split to access your contacts to add people to a bill."
+        }
+      ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "9a0864a8-2df7-454c-b622-99ab8e32e09a"
+      }
+    },
+    "owner": "agm4n"
+  }
+}
