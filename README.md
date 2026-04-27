@@ -24,7 +24,7 @@ A React Native app (Expo) that uses Gemini AI to scan a restaurant receipt, extr
 | Framework | Expo SDK 51 / React Native 0.74 |
 | Language | TypeScript |
 | Navigation | React Navigation v6 (native stack) |
-| AI | Google Gemini REST API (`gemini-2.5-flash` with `gemini-3.1-flash-lite-preview` primary) |
+| AI | Google Gemini REST API (`gemini-2.5-flash` and `gemini-3.1-flash-lite-preview`) |
 | Storage | AsyncStorage |
 | Contacts | expo-contacts |
 | Image picking | expo-image-picker |
@@ -58,7 +58,7 @@ Scan the QR with Expo Go, or press `a` for Android emulator.
 
 ### First launch
 
-The app will prompt for your name and Gemini API key on first open. The key is stored locally on-device only and never sent anywhere except Google's API.
+The app will prompt for your name and Gemini API key on first open. The key is stored locally on device only and never sent anywhere except Google's API.
 
 ---
 
