@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   View, Text, ScrollView, TouchableOpacity, StyleSheet, StatusBar, Share, Alert,
 } from 'react-native';
@@ -10,7 +10,7 @@ import { TopBar } from '../components/TopBar';
 import { PrimaryBtn } from '../components/PrimaryBtn';
 import { Avatar } from '../components/Avatar';
 import { T, F } from '../tokens';
-import { getStoredCurrency, saveSplit } from '../storage';
+import { getStoredCurrency, saveSplit, updateSplit } from '../storage';
 
 type Props = {
   navigation: NativeStackNavigationProp<RootStackParamList, 'Summary'>;
@@ -24,7 +24,6 @@ function buildSplits(
   discountPercent: number,
 ): PersonSplit[] {
   const taxPerPerson = contacts.length > 0 ? tax / contacts.length : 0;
-  // discount reduces each person's items proportionally
   const discountFactor = 1 - (discountPercent || 0) / 100;
 
   return contacts.map(contact => {
@@ -35,24 +34,14 @@ function buildSplits(
       return s + share;
     }, 0);
     const itemsTotal = rawItemsTotal * discountFactor;
-    return {
-      contact,
-      items: mine,
-      itemsTotal,
-      taxShare: taxPerPerson,
-      total: itemsTotal + taxPerPerson,
-    };
+    return { contact, items: mine, itemsTotal, taxShare: taxPerPerson, total: itemsTotal + taxPerPerson };
   });
 }
 
 export function SummaryScreen({ navigation, route }: Props) {
-  const { billData, selectedContacts } = route.params;
-  const [currency, setCurrency] = useState('$');
-  const [saved, setSaved] = useState(false);
-
-  useEffect(() => {
-    getStoredCurrency().then(c => setCurrency(c));
-  }, []);
+  const { billData, selectedContacts, editingRecordId } = route.params;
+  const [currency, setCurrency] = useState('₹');
+  const savedRef = useRef(false);
 
   const splits = buildSplits(
     selectedContacts,
@@ -63,30 +52,41 @@ export function SummaryScreen({ navigation, route }: Props) {
   const splitsTotal = splits.reduce((s, p) => s + p.total, 0);
   const diff = Math.abs(splitsTotal - billData.total);
 
-  async function handleSave() {
-    if (saved) return;
-    const record: SplitRecord = {
-      id:             `split-${Date.now()}`,
-      restaurantName: billData.restaurantName,
-      date:           billData.date,
-      total:          billData.total,
-      people:         selectedContacts.length,
-      currency,
-      savedAt:        new Date().toISOString(),
-    };
-    await saveSplit(record);
-    setSaved(true);
-    Alert.alert('Saved!', 'This split has been saved to your history.');
-  }
+  // Auto-save once when currency is available
+  useEffect(() => {
+    getStoredCurrency().then(async c => {
+      setCurrency(c);
+      if (savedRef.current) return;
+      savedRef.current = true;
+      const record: SplitRecord = {
+        id:             editingRecordId ?? `split-${Date.now()}`,
+        restaurantName: billData.restaurantName,
+        date:           billData.date,
+        total:          billData.total,
+        discountPercent: billData.discountPercent ?? 0,
+        people:         selectedContacts.length,
+        currency:       c,
+        savedAt:        new Date().toISOString(),
+        details:        splits.map(p => ({
+          name:       p.contact.name,
+          items:      p.items.map(it => it.name),
+          itemsTotal: p.itemsTotal,
+          taxShare:   p.taxShare,
+          total:      p.total,
+        })),
+        billData,
+        contacts: selectedContacts,
+      };
+      await (editingRecordId ? updateSplit(record) : saveSplit(record));
+    });
+  }, []);
 
   async function handleShare() {
     const cur = currency;
     const disc = billData.discountPercent > 0
       ? `\nDiscount: ${billData.discountPercent}% on items`
       : '';
-    const lines = splits.map(p =>
-      `${p.contact.name}: ${cur}${p.total.toFixed(2)}`
-    );
+    const lines = splits.map(p => `${p.contact.name}: ${cur}${p.total.toFixed(2)}`);
     const msg = [
       `${billData.restaurantName} — ${cur}${billData.total.toFixed(2)}`,
       disc,
@@ -111,7 +111,7 @@ export function SummaryScreen({ navigation, route }: Props) {
       <StatusBar barStyle="dark-content" backgroundColor={T.bg} />
       <TopBar
         title="The split"
-        sub="Step 5 of 5 · ready to share"
+        sub="Step 5 of 5 · saved automatically"
         onBack={() => navigation.goBack()}
       />
 
@@ -189,16 +189,9 @@ export function SummaryScreen({ navigation, route }: Props) {
 
       <View style={styles.bottomBar}>
         <View style={styles.bottomBtns}>
-          <PrimaryBtn ghost onPress={handleSave} disabled={saved}>
-            {saved ? 'Saved ✓' : 'Save'}
-          </PrimaryBtn>
-          <PrimaryBtn onPress={handleShare}>
-            Share split
-          </PrimaryBtn>
+          <PrimaryBtn ghost onPress={handleShare}>Share split</PrimaryBtn>
+          <PrimaryBtn onPress={() => navigation.navigate('Home')}>Done</PrimaryBtn>
         </View>
-        <TouchableOpacity style={styles.doneLink} onPress={() => navigation.navigate('Home')}>
-          <Text style={styles.doneLinkText}>Done · back to home</Text>
-        </TouchableOpacity>
       </View>
     </SafeAreaView>
   );
@@ -241,8 +234,6 @@ const styles = StyleSheet.create({
   checksLabel:   { fontSize: 12, fontFamily: F.sans600, fontWeight: '600', color: T.ink },
   checksOff:     { fontSize: 11, fontFamily: F.mono600, color: T.ink2 },
 
-  bottomBar:  { padding: 16, paddingBottom: 24, borderTopWidth: 1, borderColor: T.line, backgroundColor: T.bg, gap: 10 },
+  bottomBar:  { padding: 16, paddingBottom: 24, borderTopWidth: 1, borderColor: T.line, backgroundColor: T.bg },
   bottomBtns: { flexDirection: 'row', gap: 10 },
-  doneLink:   { alignItems: 'center' },
-  doneLinkText: { fontSize: 13, color: T.ink3, fontFamily: F.sans500 },
 });

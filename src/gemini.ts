@@ -1,6 +1,21 @@
 import * as FileSystem from 'expo-file-system';
-import { GEMINI_API_KEY, GEMINI_MODEL } from './config';
+import { GEMINI_MODEL } from './config';
+import { getStoredApiKey } from './storage';
 import { BillData, BillItem } from './types';
+
+const FALLBACK_MODEL = 'gemini-2.5-flash';
+
+async function callModel(model: string, body: object, apiKey: string): Promise<string> {
+  const res = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
+    { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
+  );
+  if (!res.ok) throw new Error(`Gemini API error ${res.status} (${model}): ${await res.text()}`);
+  const data = await res.json();
+  const text: string = data?.candidates?.[0]?.content?.parts?.[0]?.text ?? '';
+  if (!text) throw new Error(`Empty response from ${model}`);
+  return text;
+}
 
 const PROMPT = `You are analyzing a restaurant bill or receipt photo.
 Extract every line item. For each item return the unit price (price of ONE item) and the quantity ordered.
@@ -19,6 +34,9 @@ Rules:
 - All numbers are plain decimals without currency symbols (e.g. 14.50 not "$14.50")`;
 
 export async function analyzeBillImage(imageUri: string): Promise<BillData> {
+  const apiKey = await getStoredApiKey();
+  if (!apiKey) throw new Error('No Gemini API key set. Add your key in Settings.');
+
   const base64 = await FileSystem.readAsStringAsync(imageUri, {
     encoding: FileSystem.EncodingType.Base64,
   });
@@ -35,32 +53,29 @@ export async function analyzeBillImage(imageUri: string): Promise<BillData> {
     }],
     generationConfig: {
       temperature: 0.1,
-      maxOutputTokens: 1024,
+      maxOutputTokens: 8192,
+      response_mime_type: 'application/json',
     },
   };
 
-  const res = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${GEMINI_API_KEY}`,
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    }
-  );
-
-  if (!res.ok) {
-    const err = await res.text();
-    throw new Error(`Gemini API error ${res.status}: ${err}`);
+  let text: string;
+  try {
+    text = await callModel(GEMINI_MODEL, body, apiKey);
+  } catch {
+    text = await callModel(FALLBACK_MODEL, body, apiKey);
   }
 
-  const data = await res.json();
-  const text: string = data?.candidates?.[0]?.content?.parts?.[0]?.text ?? '';
+  // Strip all markdown fences, then grab the outermost { ... }
+  const stripped = text.replace(/```[\w]*\n?/g, '').replace(/```/g, '').trim();
+  const jsonMatch = stripped.match(/\{[\s\S]*\}/);
+  if (!jsonMatch) throw new Error(`No JSON in response: ${stripped.slice(0, 300)}`);
 
-  const jsonStr = text.replace(/```(?:json)?\n?/g, '').trim();
-  const jsonMatch = jsonStr.match(/\{[\s\S]*\}/);
-  if (!jsonMatch) throw new Error('Could not find JSON in Gemini response');
-
-  const parsed = JSON.parse(jsonMatch[0]);
+  let parsed: Record<string, unknown>;
+  try {
+    parsed = JSON.parse(jsonMatch[0]);
+  } catch (e) {
+    throw new Error(`JSON parse failed: ${(e as Error).message} — raw: ${jsonMatch[0].slice(0, 200)}`);
+  }
 
   const items: BillItem[] = (parsed.items ?? []).map(
     (it: { name: string; unitPrice?: number; price?: number; quantity?: number }, i: number) => {

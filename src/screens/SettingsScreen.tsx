@@ -7,36 +7,47 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../types';
 import { TopBar } from '../components/TopBar';
 import { T, F } from '../tokens';
-import { getStoredName, setStoredName, getStoredCurrency, setStoredCurrency } from '../storage';
+import {
+  getStoredName, setStoredName,
+  getStoredCurrency, setStoredCurrency,
+  getStoredApiKey, setStoredApiKey,
+} from '../storage';
 
 type Props = { navigation: NativeStackNavigationProp<RootStackParamList, 'Settings'> };
 
 const CURRENCIES = [
-  { symbol: '$',   label: 'US Dollar',        code: 'USD' },
-  { symbol: '€',   label: 'Euro',             code: 'EUR' },
-  { symbol: '£',   label: 'British Pound',    code: 'GBP' },
-  { symbol: '¥',   label: 'Japanese Yen',     code: 'JPY' },
-  { symbol: '₹',   label: 'Indian Rupee',     code: 'INR' },
-  { symbol: 'A$',  label: 'Australian Dollar',code: 'AUD' },
-  { symbol: 'C$',  label: 'Canadian Dollar',  code: 'CAD' },
-  { symbol: 'CHF', label: 'Swiss Franc',      code: 'CHF' },
-  { symbol: 'kr',  label: 'Swedish Krona',    code: 'SEK' },
-  { symbol: 'R',   label: 'South African Rand', code: 'ZAR' },
+  { symbol: '$',   label: 'US Dollar',         code: 'USD' },
+  { symbol: '€',   label: 'Euro',              code: 'EUR' },
+  { symbol: '£',   label: 'British Pound',     code: 'GBP' },
+  { symbol: '¥',   label: 'Japanese Yen',      code: 'JPY' },
+  { symbol: '₹',   label: 'Indian Rupee',      code: 'INR' },
+  { symbol: 'A$',  label: 'Australian Dollar', code: 'AUD' },
+  { symbol: 'C$',  label: 'Canadian Dollar',   code: 'CAD' },
+  { symbol: 'CHF', label: 'Swiss Franc',       code: 'CHF' },
+  { symbol: 'kr',  label: 'Swedish Krona',     code: 'SEK' },
+  { symbol: 'R',   label: 'South African Rand',code: 'ZAR' },
 ];
 
 export function SettingsScreen({ navigation }: Props) {
-  const [name, setName]       = useState('');
-  const [currency, setCurrency] = useState('$');
-  const [nameDraft, setNameDraft] = useState('');
+  const [name, setName]             = useState('');
+  const [currency, setCurrency]     = useState('₹');
+  const [nameDraft, setNameDraft]   = useState('');
   const [nameEditing, setNameEditing] = useState(false);
+  const [apiKey, setApiKey]         = useState('');
+  const [apiKeyDraft, setApiKeyDraft] = useState('');
+  const [apiKeyEditing, setApiKeyEditing] = useState(false);
+  const [showKey, setShowKey]       = useState(false);
 
   useEffect(() => {
     (async () => {
-      const [n, c] = await Promise.all([getStoredName(), getStoredCurrency()]);
+      const [n, c, k] = await Promise.all([getStoredName(), getStoredCurrency(), getStoredApiKey()]);
       const saved = n ?? '';
       setName(saved);
       setNameDraft(saved);
       setCurrency(c);
+      const key = k ?? '';
+      setApiKey(key);
+      setApiKeyDraft(key);
     })();
   }, []);
 
@@ -48,10 +59,23 @@ export function SettingsScreen({ navigation }: Props) {
     setNameEditing(false);
   }
 
+  async function saveApiKey() {
+    const trimmed = apiKeyDraft.trim();
+    if (!trimmed) { Alert.alert('API key cannot be empty'); return; }
+    await setStoredApiKey(trimmed);
+    setApiKey(trimmed);
+    setApiKeyEditing(false);
+    setShowKey(false);
+  }
+
   async function pickCurrency(symbol: string) {
     await setStoredCurrency(symbol);
     setCurrency(symbol);
   }
+
+  const maskedKey = apiKey
+    ? `${apiKey.slice(0, 8)}${'·'.repeat(Math.min(20, apiKey.length - 8))}${apiKey.slice(-4)}`
+    : '—';
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
@@ -60,15 +84,15 @@ export function SettingsScreen({ navigation }: Props) {
 
       <ScrollView style={styles.scroll} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
 
-        {/* Profile section */}
+        {/* Profile */}
         <Text style={styles.sectionLabel}>Profile</Text>
         <View style={styles.card}>
-          <View style={styles.nameRow}>
-            <View style={styles.nameMeta}>
-              <Text style={styles.nameFieldLabel}>Your name</Text>
+          <View style={styles.fieldRow}>
+            <View style={styles.fieldMeta}>
+              <Text style={styles.fieldRowLabel}>Your name</Text>
               {nameEditing ? (
                 <TextInput
-                  style={styles.nameInput}
+                  style={styles.fieldInput}
                   value={nameDraft}
                   onChangeText={setNameDraft}
                   autoFocus
@@ -78,11 +102,11 @@ export function SettingsScreen({ navigation }: Props) {
                   placeholderTextColor={T.ink3}
                 />
               ) : (
-                <Text style={styles.nameValue}>{name || '—'}</Text>
+                <Text style={styles.fieldValue}>{name || '—'}</Text>
               )}
             </View>
             {nameEditing ? (
-              <View style={styles.nameBtnRow}>
+              <View style={styles.editBtns}>
                 <TouchableOpacity style={styles.saveBtn} onPress={saveName}>
                   <Text style={styles.saveBtnText}>Save</Text>
                 </TouchableOpacity>
@@ -98,10 +122,56 @@ export function SettingsScreen({ navigation }: Props) {
           </View>
         </View>
 
-        {/* Currency section */}
-        <Text style={[styles.sectionLabel, { marginTop: 24 }]}>Currency</Text>
-        <Text style={styles.sectionSub}>Default currency used for new splits.</Text>
+        {/* API Key */}
+        <Text style={[styles.sectionLabel, { marginTop: 24 }]}>Gemini API Key</Text>
+        <Text style={styles.sectionSub}>Used to read your receipt photos with AI.</Text>
+        <View style={styles.card}>
+          <View style={styles.fieldRow}>
+            <View style={styles.fieldMeta}>
+              <Text style={styles.fieldRowLabel}>API key</Text>
+              {apiKeyEditing ? (
+                <View style={styles.apiKeyInputRow}>
+                  <TextInput
+                    style={[styles.fieldInput, { flex: 1 }]}
+                    value={apiKeyDraft}
+                    onChangeText={setApiKeyDraft}
+                    autoFocus
+                    returnKeyType="done"
+                    onSubmitEditing={saveApiKey}
+                    placeholder="AIza…"
+                    placeholderTextColor={T.ink3}
+                    secureTextEntry={!showKey}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                  />
+                  <TouchableOpacity onPress={() => setShowKey(v => !v)} style={styles.showKeyBtn}>
+                    <Text style={styles.showKeyText}>{showKey ? 'Hide' : 'Show'}</Text>
+                  </TouchableOpacity>
+                </View>
+              ) : (
+                <Text style={styles.fieldValueMono}>{maskedKey}</Text>
+              )}
+            </View>
+            {apiKeyEditing ? (
+              <View style={styles.editBtns}>
+                <TouchableOpacity style={styles.saveBtn} onPress={saveApiKey}>
+                  <Text style={styles.saveBtnText}>Save</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.cancelBtn} onPress={() => { setApiKeyDraft(apiKey); setApiKeyEditing(false); setShowKey(false); }}>
+                  <Text style={styles.cancelBtnText}>Cancel</Text>
+                </TouchableOpacity>
+              </View>
+            ) : (
+              <TouchableOpacity style={styles.editBtn} onPress={() => setApiKeyEditing(true)}>
+                <Text style={styles.editBtnText}>Edit</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+        </View>
 
+        {/* Currency */}
+        <Text style={[styles.sectionLabel, { marginTop: 24 }]}>Currency</Text>
+        <Text style={styles.sectionSub}>Default currency for new splits.</Text>
         <View style={styles.card}>
           {CURRENCIES.map((c, i) => {
             const selected = currency === c.symbol;
@@ -137,11 +207,12 @@ export function SettingsScreen({ navigation }: Props) {
         <Text style={[styles.sectionLabel, { marginTop: 24 }]}>About</Text>
         <View style={styles.card}>
           <InfoRow label="App" value="Bill Split" />
-          <InfoRow label="AI model" value="Gemini 2.0 Flash Lite" last />
+          <InfoRow label="AI model" value="Gemini Flash Lite" last />
         </View>
 
         <Text style={styles.footnote}>
-          Your bill photos are sent to Google Gemini for analysis and are not stored.
+          Your bill photos are sent to Google Gemini for analysis and are not stored.{'\n'}
+          Get a free API key at aistudio.google.com
         </Text>
       </ScrollView>
     </SafeAreaView>
@@ -173,12 +244,17 @@ const styles = StyleSheet.create({
 
   card: { backgroundColor: T.surface, borderRadius: 14, borderWidth: 1, borderColor: T.line, overflow: 'hidden', marginBottom: 4 },
 
-  nameRow:       { flexDirection: 'row', alignItems: 'center', padding: 16, gap: 12 },
-  nameMeta:      { flex: 1 },
-  nameFieldLabel:{ fontSize: 11, color: T.ink3, fontFamily: F.sans500, marginBottom: 4 },
-  nameValue:     { fontSize: 16, fontFamily: F.sans600, color: T.ink, fontWeight: '600' },
-  nameInput:     { fontSize: 16, fontFamily: F.sans500, color: T.ink, borderBottomWidth: 1, borderColor: T.accent, paddingBottom: 2 },
-  nameBtnRow:    { flexDirection: 'row', gap: 8 },
+  fieldRow:      { flexDirection: 'row', alignItems: 'center', padding: 16, gap: 12 },
+  fieldMeta:     { flex: 1 },
+  fieldRowLabel: { fontSize: 11, color: T.ink3, fontFamily: F.sans500, marginBottom: 4 },
+  fieldValue:    { fontSize: 16, fontFamily: F.sans600, color: T.ink, fontWeight: '600' },
+  fieldValueMono: { fontSize: 13, fontFamily: F.mono500, color: T.ink2, letterSpacing: 0.5 },
+  fieldInput:    { fontSize: 15, fontFamily: F.sans500, color: T.ink, borderBottomWidth: 1, borderColor: T.accent, paddingBottom: 2 },
+  apiKeyInputRow:{ flexDirection: 'row', alignItems: 'center', gap: 8 },
+  showKeyBtn:    { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 6, backgroundColor: T.surface2 },
+  showKeyText:   { fontSize: 11, fontFamily: F.sans600, color: T.ink2 },
+
+  editBtns:      { flexDirection: 'row', gap: 8 },
   saveBtn:       { paddingVertical: 7, paddingHorizontal: 14, backgroundColor: T.accent, borderRadius: 8 },
   saveBtnText:   { color: '#fff', fontSize: 12, fontFamily: F.sans600, fontWeight: '600' },
   cancelBtn:     { paddingVertical: 7, paddingHorizontal: 10, borderRadius: 8, borderWidth: 1, borderColor: T.line2 },
@@ -186,19 +262,19 @@ const styles = StyleSheet.create({
   editBtn:       { paddingVertical: 7, paddingHorizontal: 14, borderRadius: 8, borderWidth: 1, borderColor: T.line2 },
   editBtnText:   { color: T.ink2, fontSize: 12, fontFamily: F.sans600, fontWeight: '600' },
 
-  currencyRow:    { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 13, paddingHorizontal: 16, backgroundColor: T.surface },
+  currencyRow:       { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 13, paddingHorizontal: 16, backgroundColor: T.surface },
   currencyRowBorder: { borderBottomWidth: 1, borderColor: T.line },
-  currencyRowSel: { backgroundColor: T.accentSoft },
-  symbolBox:      { width: 40, height: 40, borderRadius: 10, backgroundColor: T.surface2, alignItems: 'center', justifyContent: 'center' },
-  symbolBoxSel:   { backgroundColor: T.accent },
-  symbolText:     { fontSize: 15, fontFamily: F.mono700, color: T.ink, fontWeight: '700' },
-  symbolTextSel:  { color: '#fff' },
-  currencyInfo:   { flex: 1 },
-  currencyLabel:  { fontSize: 14, fontFamily: F.sans600, color: T.ink, fontWeight: '600' },
-  currencyLabelSel: { color: T.accentInk },
-  currencyCode:   { fontSize: 11, color: T.ink3, marginTop: 1 },
-  checkDot:       { width: 22, height: 22, borderRadius: 11, backgroundColor: T.accent, alignItems: 'center', justifyContent: 'center' },
-  checkDotText:   { color: '#fff', fontSize: 12, fontFamily: F.sans700, fontWeight: '700' },
+  currencyRowSel:    { backgroundColor: T.accentSoft },
+  symbolBox:         { width: 40, height: 40, borderRadius: 10, backgroundColor: T.surface2, alignItems: 'center', justifyContent: 'center' },
+  symbolBoxSel:      { backgroundColor: T.accent },
+  symbolText:        { fontSize: 15, fontFamily: F.mono700, color: T.ink, fontWeight: '700' },
+  symbolTextSel:     { color: '#fff' },
+  currencyInfo:      { flex: 1 },
+  currencyLabel:     { fontSize: 14, fontFamily: F.sans600, color: T.ink, fontWeight: '600' },
+  currencyLabelSel:  { color: T.accentInk },
+  currencyCode:      { fontSize: 11, color: T.ink3, marginTop: 1 },
+  checkDot:          { width: 22, height: 22, borderRadius: 11, backgroundColor: T.accent, alignItems: 'center', justifyContent: 'center' },
+  checkDotText:      { color: '#fff', fontSize: 12, fontFamily: F.sans700, fontWeight: '700' },
 
-  footnote: { fontSize: 11, color: T.ink3, textAlign: 'center', marginTop: 24, lineHeight: 16 },
+  footnote: { fontSize: 11, color: T.ink3, textAlign: 'center', marginTop: 24, lineHeight: 18 },
 });

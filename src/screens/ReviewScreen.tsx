@@ -25,7 +25,6 @@ export function ReviewScreen({ navigation, route }: Props) {
 
   useEffect(() => { getStoredCurrency().then(setCurrency); }, []);
 
-  // ── item mutators ─────────────────────────────────────────────
   function updateField(id: string, field: 'name' | 'price' | 'quantity', raw: string) {
     setBillData(prev => ({
       ...prev,
@@ -55,14 +54,12 @@ export function ReviewScreen({ navigation, route }: Props) {
     setBillData(prev => ({ ...prev, items: [...prev.items, newItem] }));
   }
 
-  // ── calculations ──────────────────────────────────────────────
   const subtotal      = billData.items.reduce((s, it) => s + it.price * it.quantity, 0);
   const discPct       = Math.min(100, Math.max(0, parseFloat(discountPercent) || 0));
   const discountAmt   = (subtotal * discPct) / 100;
   const afterDiscount = subtotal - discountAmt;
   const finalTotal    = afterDiscount + billData.tax;
 
-  // ── continue ──────────────────────────────────────────────────
   function handleContinue() {
     if (billData.items.length === 0) {
       Alert.alert('No items', 'Add at least one item before continuing.');
@@ -83,12 +80,6 @@ export function ReviewScreen({ navigation, route }: Props) {
         title="Review the bill"
         sub="Step 2 of 5"
         onBack={() => navigation.goBack()}
-        right={
-          <View style={styles.aiParsedBadge}>
-            <View style={styles.aiDot} />
-            <Text style={styles.aiText}>AI parsed</Text>
-          </View>
-        }
       />
 
       <ScrollView
@@ -108,69 +99,59 @@ export function ReviewScreen({ navigation, route }: Props) {
           </View>
         </View>
 
-        {/* Column header */}
-        <View style={styles.colHeader}>
-          <Text style={[styles.colHeaderText, { flex: 1 }]}>Item</Text>
-          <Text style={[styles.colHeaderText, { width: 44, textAlign: 'center' }]}>Qty</Text>
-          <Text style={[styles.colHeaderText, { width: 72, textAlign: 'right' }]}>Unit price</Text>
-          <View style={{ width: 28 }} />
-        </View>
-
         {/* Items list */}
         <View style={styles.itemsList}>
           {billData.items.map((it, i) => {
             const lineTotal = it.price * it.quantity;
             return (
               <View key={it.id} style={[styles.itemRow, i < billData.items.length - 1 && styles.itemRowBorder]}>
-                {/* Name */}
-                <View style={styles.itemNum}>
-                  <Text style={styles.itemNumText}>{i + 1}</Text>
-                </View>
-                <TextInput
-                  style={styles.itemName}
-                  value={it.name}
-                  onChangeText={v => updateField(it.id, 'name', v)}
-                  placeholder="Item name"
-                  placeholderTextColor={T.ink3}
-                />
-                {/* Qty */}
-                <TextInput
-                  style={styles.qtyInput}
-                  value={it.quantity === 1 ? '' : String(it.quantity)}
-                  onChangeText={v => updateField(it.id, 'quantity', v)}
-                  keyboardType="number-pad"
-                  placeholder="1"
-                  placeholderTextColor={T.ink3}
-                  maxLength={3}
-                />
-                {/* Unit price */}
-                <View style={styles.priceWrap}>
-                  <Text style={styles.curSymbol}>{cur}</Text>
+                {/* Row 1: number badge + name */}
+                <View style={styles.itemTop}>
+                  <View style={styles.itemNum}>
+                    <Text style={styles.itemNumText}>{i + 1}</Text>
+                  </View>
                   <TextInput
-                    style={styles.priceInput}
-                    value={it.price === 0 ? '' : String(it.price)}
-                    onChangeText={v => updateField(it.id, 'price', v)}
-                    keyboardType="decimal-pad"
-                    placeholder="0.00"
+                    style={styles.itemName}
+                    value={it.name}
+                    onChangeText={v => updateField(it.id, 'name', v)}
+                    placeholder="Item name"
                     placeholderTextColor={T.ink3}
                   />
                 </View>
-                {/* Delete */}
-                <TouchableOpacity
-                  onPress={() => deleteItem(it.id)}
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                  style={styles.deleteBtn}
-                >
-                  <Text style={styles.deleteBtnText}>✕</Text>
-                </TouchableOpacity>
-                {/* Line total below (shown when qty > 1) */}
-                {it.quantity > 1 && (
-                  <View style={styles.lineTotalRow}>
-                    <Text style={styles.lineTotalText}>
-                      {it.quantity} × {cur}{it.price.toFixed(2)} = {cur}{lineTotal.toFixed(2)}
-                    </Text>
+                {/* Row 2: qty × price + line total + delete */}
+                <View style={styles.itemBottom}>
+                  <TextInput
+                    style={styles.qtyInput}
+                    value={it.quantity === 1 ? '' : String(it.quantity)}
+                    onChangeText={v => updateField(it.id, 'quantity', v)}
+                    keyboardType="number-pad"
+                    placeholder="1"
+                    placeholderTextColor={T.ink3}
+                    maxLength={3}
+                  />
+                  <Text style={styles.timesSign}>×</Text>
+                  <View style={styles.priceWrap}>
+                    <Text style={styles.curSymbol}>{cur}</Text>
+                    <TextInput
+                      style={styles.priceInput}
+                      value={it.price === 0 ? '' : String(it.price)}
+                      onChangeText={v => updateField(it.id, 'price', v)}
+                      keyboardType="decimal-pad"
+                      placeholder="0.00"
+                      placeholderTextColor={T.ink3}
+                    />
                   </View>
-                )}
+                  {it.quantity > 1 && (
+                    <Text style={styles.lineTotalText}>= {cur}{lineTotal.toFixed(2)}</Text>
+                  )}
+                  <View style={{ flex: 1 }} />
+                  <TouchableOpacity
+                    onPress={() => deleteItem(it.id)}
+                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  >
+                    <Text style={styles.deleteBtnText}>✕</Text>
+                  </TouchableOpacity>
+                </View>
               </View>
             );
           })}
@@ -260,10 +241,6 @@ const styles = StyleSheet.create({
   scroll:  { flex: 1 },
   content: { padding: 20, paddingTop: 4, paddingBottom: 24, gap: 14 },
 
-  aiParsedBadge: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  aiDot:         { width: 6, height: 6, borderRadius: 3, backgroundColor: T.accent },
-  aiText:        { fontSize: 12, fontFamily: F.sans600, color: T.accent },
-
   receiptHeader: { padding: 14, paddingHorizontal: 16, backgroundColor: T.surface, borderRadius: 14, borderWidth: 1, borderColor: T.line, flexDirection: 'row', alignItems: 'center', gap: 12 },
   receiptThumb:  { width: 40, height: 50, borderRadius: 6, backgroundColor: '#FAF6EE', borderWidth: 1, borderColor: T.line, justifyContent: 'space-evenly', padding: 6, flexShrink: 0 },
   receiptThumbLine: { height: 1, backgroundColor: T.line2 },
@@ -271,22 +248,20 @@ const styles = StyleSheet.create({
   receiptName:   { fontSize: 14, fontFamily: F.sans600, color: T.ink, letterSpacing: -0.1 },
   receiptDate:   { fontSize: 11, color: T.ink3, marginTop: 1 },
 
-  colHeader:     { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, gap: 6 },
-  colHeaderText: { fontSize: 10, letterSpacing: 1.2, textTransform: 'uppercase', color: T.ink3, fontFamily: F.sans700, fontWeight: '700' },
-
   itemsList:     { backgroundColor: T.surface, borderRadius: 14, borderWidth: 1, borderColor: T.line, overflow: 'hidden' },
-  itemRow:       { flexWrap: 'wrap', flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 11, paddingHorizontal: 14 },
+  itemRow:       { paddingVertical: 10, paddingHorizontal: 14, gap: 5 },
   itemRowBorder: { borderBottomWidth: 1, borderColor: T.line },
+  itemTop:       { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  itemBottom:    { flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: 30 },
   itemNum:       { width: 22, height: 22, borderRadius: 6, backgroundColor: T.surface2, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
   itemNumText:   { fontSize: 10, fontFamily: F.mono700, color: T.ink2, fontWeight: '700' },
-  itemName:      { flex: 1, fontSize: 14, color: T.ink, fontFamily: F.sans500, minWidth: 80 },
+  itemName:      { flex: 1, fontSize: 14, color: T.ink, fontFamily: F.sans500 },
   qtyInput:      { width: 38, textAlign: 'center', fontSize: 13, fontFamily: F.mono600, color: T.ink, backgroundColor: T.surface2, borderRadius: 6, paddingVertical: Platform.OS === 'android' ? 3 : 5, paddingHorizontal: 4, borderWidth: 1, borderColor: T.line },
+  timesSign:     { fontSize: 12, color: T.ink3, fontFamily: F.mono500 },
   priceWrap:     { flexDirection: 'row', alignItems: 'center', gap: 1 },
   curSymbol:     { fontSize: 11, color: T.ink3, fontFamily: F.mono500 },
   priceInput:    { width: 62, textAlign: 'right', fontSize: 13, fontFamily: F.mono600, color: T.ink },
-  deleteBtn:     { paddingLeft: 4 },
   deleteBtnText: { fontSize: 12, color: T.ink3 },
-  lineTotalRow:  { width: '100%', paddingLeft: 28 },
   lineTotalText: { fontSize: 11, color: T.accent, fontFamily: F.mono500 },
 
   addRow:        { padding: 12, paddingHorizontal: 16, backgroundColor: T.surface2 },

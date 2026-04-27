@@ -41,6 +41,8 @@ export interface SplitRecord {
   currency: string;
   savedAt: string;
   details: SplitPersonDetail[];
+  billData?: BillData;   // stored so the split can be re-edited
+  contacts?: Contact[];  // stored so the split can be re-edited
 }
 
 export interface PersonSplit {
@@ -57,8 +59,8 @@ export type RootStackParamList = {
   Processing: { imageUri: string; userBillName?: string; userBillDate?: string };
   Review: { billData: BillData; imageUri: string };
   Contacts: { billData: BillData; imageUri: string };
-  Assign: { billData: BillData; selectedContacts: Contact[] };
-  Summary: { billData: BillData; selectedContacts: Contact[] };
+  Assign: { billData: BillData; selectedContacts: Contact[]; editingRecordId?: string };
+  Summary: { billData: BillData; selectedContacts: Contact[]; editingRecordId?: string };
   Settings: undefined;
   SplitDetail: { record: SplitRecord };
 };

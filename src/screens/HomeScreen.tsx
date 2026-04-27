@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useCallback } from 'react';
 import {
   View, Text, ScrollView, TouchableOpacity, StyleSheet, StatusBar,
   Modal, TextInput, KeyboardAvoidingView, Platform,
@@ -12,30 +12,34 @@ import { T, F } from '../tokens';
 import {
   getStoredName, setStoredName,
   getStoredCurrency, getSplits,
+  getStoredApiKey, setStoredApiKey,
 } from '../storage';
 
 type Props = { navigation: NativeStackNavigationProp<RootStackParamList, 'Home'> };
 
 export function HomeScreen({ navigation }: Props) {
-  const [userName, setUserName]     = useState('');
-  const [currency, setCurrency]     = useState('$');
-  const [recents, setRecents]       = useState<SplitRecord[]>([]);
-  const [showNameModal, setShowNameModal] = useState(false);
-  const [draftName, setDraftName]   = useState('');
+  const [userName, setUserName]       = useState('');
+  const [currency, setCurrency]       = useState('₹');
+  const [recents, setRecents]         = useState<SplitRecord[]>([]);
+  const [showSetupModal, setShowSetupModal] = useState(false);
+  const [draftName, setDraftName]     = useState('');
+  const [draftApiKey, setDraftApiKey] = useState('');
+  const [showKey, setShowKey]         = useState(false);
 
-  // Load settings + recents whenever screen is focused
   useFocusEffect(
     useCallback(() => {
       (async () => {
-        const [name, cur, splits] = await Promise.all([
+        const [name, cur, splits, apiKey] = await Promise.all([
           getStoredName(),
           getStoredCurrency(),
           getSplits(),
+          getStoredApiKey(),
         ]);
         setCurrency(cur);
         setRecents(splits);
-        if (!name) {
-          setShowNameModal(true);
+        if (!name || !apiKey) {
+          if (name) setDraftName(name);
+          setShowSetupModal(true);
         } else {
           setUserName(name);
         }
@@ -43,13 +47,15 @@ export function HomeScreen({ navigation }: Props) {
     }, [])
   );
 
-  async function handleSaveName() {
-    const name = draftName.trim();
-    if (!name) return;
-    await setStoredName(name);
+  async function handleSaveSetup() {
+    const name   = draftName.trim();
+    const apiKey = draftApiKey.trim();
+    if (!name || !apiKey) return;
+    await Promise.all([setStoredName(name), setStoredApiKey(apiKey)]);
     setUserName(name);
     setDraftName('');
-    setShowNameModal(false);
+    setDraftApiKey('');
+    setShowSetupModal(false);
   }
 
   const greeting = (() => {
@@ -60,6 +66,7 @@ export function HomeScreen({ navigation }: Props) {
   })();
 
   const displayName = userName.split(' ')[0] || 'there';
+  const canSubmit   = draftName.trim().length > 0 && draftApiKey.trim().length > 0;
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
@@ -91,18 +98,10 @@ export function HomeScreen({ navigation }: Props) {
           <Text style={styles.ctaEyebrow}>New split</Text>
           <Text style={styles.ctaTitle}>{'Snap a receipt.\nWe do the math.'}</Text>
           <View style={styles.ctaBtns}>
-            <TouchableOpacity
-              style={styles.ctaScan}
-              activeOpacity={0.8}
-              onPress={() => navigation.navigate('Upload')}
-            >
+            <TouchableOpacity style={styles.ctaScan} activeOpacity={0.8} onPress={() => navigation.navigate('Upload')}>
               <Text style={styles.ctaScanText}>Scan receipt</Text>
             </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.ctaGallery}
-              activeOpacity={0.8}
-              onPress={() => navigation.navigate('Upload')}
-            >
+            <TouchableOpacity style={styles.ctaGallery} activeOpacity={0.8} onPress={() => navigation.navigate('Upload')}>
               <Text style={styles.ctaGalleryText}>From gallery</Text>
             </TouchableOpacity>
           </View>
@@ -120,7 +119,12 @@ export function HomeScreen({ navigation }: Props) {
           </View>
         ) : (
           recents.map((r) => (
-            <View key={r.id} style={styles.recentCard}>
+            <TouchableOpacity
+              key={r.id}
+              style={styles.recentCard}
+              onPress={() => navigation.navigate('SplitDetail', { record: r })}
+              activeOpacity={0.8}
+            >
               <View style={styles.recentIcon}>
                 <Text style={styles.recentIconText}>{r.restaurantName[0]}</Text>
               </View>
@@ -134,39 +138,63 @@ export function HomeScreen({ navigation }: Props) {
                 <Text style={styles.recentTotal}>{r.currency}{r.total.toFixed(2)}</Text>
                 <Text style={styles.recentStatus}>settled</Text>
               </View>
-            </View>
+            </TouchableOpacity>
           ))
         )}
       </ScrollView>
 
-      {/* Name prompt modal */}
-      <Modal visible={showNameModal} transparent animationType="fade" statusBarTranslucent>
+      {/* Welcome / setup modal */}
+      <Modal visible={showSetupModal} transparent animationType="fade" statusBarTranslucent>
         <KeyboardAvoidingView
           style={styles.modalOverlay}
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
-          <View style={styles.nameCard}>
-            <View style={styles.nameLogoRow}>
-              <View style={styles.nameLogoIcon}><Text style={styles.nameLogoIconText}>÷</Text></View>
+          <View style={styles.setupCard}>
+            <View style={styles.setupLogoRow}>
+              <View style={styles.setupLogoIcon}><Text style={styles.setupLogoText}>÷</Text></View>
             </View>
-            <Text style={styles.nameTitle}>Welcome to Split</Text>
-            <Text style={styles.nameSub}>What should we call you?</Text>
+            <Text style={styles.setupTitle}>Welcome to Split</Text>
+            <Text style={styles.setupSub}>Set up your account to get started.</Text>
+
+            <Text style={styles.fieldLabel}>Your name</Text>
             <TextInput
-              style={styles.nameInput}
+              style={styles.fieldInput}
               value={draftName}
               onChangeText={setDraftName}
-              placeholder="Your name"
+              placeholder="e.g. Akshat"
               placeholderTextColor={T.ink3}
               autoFocus
-              returnKeyType="done"
-              onSubmitEditing={handleSaveName}
+              returnKeyType="next"
             />
+
+            <Text style={[styles.fieldLabel, { marginTop: 14 }]}>Gemini API key</Text>
+            <View style={styles.apiKeyRow}>
+              <TextInput
+                style={[styles.fieldInput, { flex: 1 }]}
+                value={draftApiKey}
+                onChangeText={setDraftApiKey}
+                placeholder="AIza…"
+                placeholderTextColor={T.ink3}
+                secureTextEntry={!showKey}
+                autoCapitalize="none"
+                autoCorrect={false}
+                returnKeyType="done"
+                onSubmitEditing={handleSaveSetup}
+              />
+              <TouchableOpacity style={styles.showKeyBtn} onPress={() => setShowKey(v => !v)}>
+                <Text style={styles.showKeyText}>{showKey ? 'Hide' : 'Show'}</Text>
+              </TouchableOpacity>
+            </View>
+            <Text style={styles.apiKeyHint}>
+              Get a free key at aistudio.google.com → Get API Key
+            </Text>
+
             <TouchableOpacity
-              style={[styles.nameBtn, !draftName.trim() && styles.nameBtnDisabled]}
-              onPress={handleSaveName}
+              style={[styles.setupBtn, !canSubmit && styles.setupBtnDisabled]}
+              onPress={handleSaveSetup}
               activeOpacity={0.8}
             >
-              <Text style={styles.nameBtnText}>Get started</Text>
+              <Text style={styles.setupBtnText}>Get started</Text>
             </TouchableOpacity>
           </View>
         </KeyboardAvoidingView>
@@ -205,26 +233,31 @@ const styles = StyleSheet.create({
   emptyText:    { fontSize: 14, fontFamily: F.sans600, color: T.ink2, fontWeight: '600' },
   emptySubtext: { fontSize: 12, color: T.ink3 },
 
-  recentCard:       { marginHorizontal: 22, marginBottom: 8, padding: 14, backgroundColor: T.surface, borderRadius: 14, borderWidth: 1, borderColor: T.line, flexDirection: 'row', alignItems: 'center', gap: 12 },
-  recentIcon:       { width: 40, height: 40, borderRadius: 10, backgroundColor: T.surface2, alignItems: 'center', justifyContent: 'center' },
-  recentIconText:   { fontSize: 16, fontFamily: F.mono700, color: T.ink2, fontWeight: '700' },
-  recentInfo:       { flex: 1 },
-  recentTitle:      { fontSize: 14, fontFamily: F.sans600, color: T.ink, letterSpacing: -0.1, fontWeight: '600' },
-  recentMeta:       { fontSize: 11, color: T.ink3, marginTop: 2 },
-  recentRight:      { alignItems: 'flex-end' },
-  recentTotal:      { fontSize: 13, fontFamily: F.mono600, color: T.ink, fontWeight: '600' },
-  recentStatus:     { fontSize: 10, color: T.ink3, fontFamily: F.sans600, letterSpacing: 0.8, textTransform: 'uppercase', marginTop: 2, fontWeight: '600' },
+  recentCard:     { marginHorizontal: 22, marginBottom: 8, padding: 14, backgroundColor: T.surface, borderRadius: 14, borderWidth: 1, borderColor: T.line, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  recentIcon:     { width: 40, height: 40, borderRadius: 10, backgroundColor: T.surface2, alignItems: 'center', justifyContent: 'center' },
+  recentIconText: { fontSize: 16, fontFamily: F.mono700, color: T.ink2, fontWeight: '700' },
+  recentInfo:     { flex: 1 },
+  recentTitle:    { fontSize: 14, fontFamily: F.sans600, color: T.ink, letterSpacing: -0.1, fontWeight: '600' },
+  recentMeta:     { fontSize: 11, color: T.ink3, marginTop: 2 },
+  recentRight:    { alignItems: 'flex-end' },
+  recentTotal:    { fontSize: 13, fontFamily: F.mono600, color: T.ink, fontWeight: '600' },
+  recentStatus:   { fontSize: 10, color: T.ink3, fontFamily: F.sans600, letterSpacing: 0.8, textTransform: 'uppercase', marginTop: 2, fontWeight: '600' },
 
-  // Name modal
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(23,21,19,0.7)', justifyContent: 'center', alignItems: 'center', padding: 24 },
-  nameCard:     { backgroundColor: T.surface, borderRadius: 24, padding: 28, width: '100%', gap: 8 },
-  nameLogoRow:     { alignItems: 'center', marginBottom: 8 },
-  nameLogoIcon:    { width: 44, height: 44, borderRadius: 12, backgroundColor: T.ink, alignItems: 'center', justifyContent: 'center' },
-  nameLogoIconText:{ color: '#fff', fontSize: 20, fontFamily: F.sans700, fontWeight: '700' },
-  nameTitle:    { fontSize: 24, fontFamily: F.sans700, fontWeight: '700', color: T.ink, textAlign: 'center', letterSpacing: -0.5 },
-  nameSub:      { fontSize: 14, color: T.ink2, textAlign: 'center', marginBottom: 12 },
-  nameInput:    { backgroundColor: T.bg, borderRadius: 12, borderWidth: 1, borderColor: T.line, paddingVertical: 14, paddingHorizontal: 16, fontSize: 16, fontFamily: F.sans500, color: T.ink },
-  nameBtn:      { marginTop: 8, backgroundColor: T.ink, borderRadius: 14, paddingVertical: 15, alignItems: 'center' },
-  nameBtnDisabled: { opacity: 0.35 },
-  nameBtnText:  { color: '#ffffff', fontSize: 15, fontFamily: F.sans600, fontWeight: '600' },
+  // Setup modal
+  modalOverlay:  { flex: 1, backgroundColor: 'rgba(23,21,19,0.75)', justifyContent: 'center', alignItems: 'center', padding: 20 },
+  setupCard:     { backgroundColor: T.surface, borderRadius: 24, padding: 24, width: '100%', gap: 6 },
+  setupLogoRow:  { alignItems: 'center', marginBottom: 6 },
+  setupLogoIcon: { width: 44, height: 44, borderRadius: 12, backgroundColor: T.ink, alignItems: 'center', justifyContent: 'center' },
+  setupLogoText: { color: '#fff', fontSize: 20, fontFamily: F.sans700, fontWeight: '700' },
+  setupTitle:    { fontSize: 22, fontFamily: F.sans700, fontWeight: '700', color: T.ink, textAlign: 'center', letterSpacing: -0.5 },
+  setupSub:      { fontSize: 13, color: T.ink2, textAlign: 'center', marginBottom: 8 },
+  fieldLabel:    { fontSize: 11, letterSpacing: 1.2, textTransform: 'uppercase', color: T.ink3, fontFamily: F.sans600, fontWeight: '600', marginBottom: 5 },
+  fieldInput:    { backgroundColor: T.bg, borderRadius: 12, borderWidth: 1, borderColor: T.line, paddingVertical: 13, paddingHorizontal: 14, fontSize: 15, fontFamily: F.sans500, color: T.ink },
+  apiKeyRow:     { flexDirection: 'row', gap: 8, alignItems: 'center' },
+  showKeyBtn:    { paddingHorizontal: 12, paddingVertical: 13, borderRadius: 12, borderWidth: 1, borderColor: T.line, backgroundColor: T.bg },
+  showKeyText:   { fontSize: 12, fontFamily: F.sans600, color: T.ink2 },
+  apiKeyHint:    { fontSize: 11, color: T.ink3, lineHeight: 16, marginTop: 2 },
+  setupBtn:      { marginTop: 10, backgroundColor: T.ink, borderRadius: 14, paddingVertical: 15, alignItems: 'center' },
+  setupBtnDisabled: { opacity: 0.35 },
+  setupBtnText:  { color: '#fff', fontSize: 15, fontFamily: F.sans600, fontWeight: '600' },
 });

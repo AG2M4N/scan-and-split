@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View, Text, TouchableOpacity, Image, ScrollView, StyleSheet, StatusBar,
   Alert, Modal, TextInput, KeyboardAvoidingView, Platform,
@@ -10,6 +10,7 @@ import { RootStackParamList } from '../types';
 import { TopBar } from '../components/TopBar';
 import { PrimaryBtn } from '../components/PrimaryBtn';
 import { T, F } from '../tokens';
+import { clearSessionContacts } from '../storage';
 
 type Props = { navigation: NativeStackNavigationProp<RootStackParamList, 'Upload'> };
 
@@ -23,6 +24,9 @@ export function UploadScreen({ navigation }: Props) {
   const [showInfo, setShowInfo]     = useState(false);
   const [billName, setBillName]     = useState('');
   const [billDate, setBillDate]     = useState(todayStr());
+
+  // New bill always starts fresh — clear any contacts from a previous split
+  useEffect(() => { clearSessionContacts(); }, []);
 
   function afterPick(uri: string) {
     setImageUri(uri);

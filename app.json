@@ -7,11 +7,14 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "splash": {
+      "image": "./assets/splash.png",
+      "resizeMode": "contain",
       "backgroundColor": "#F7F5F1"
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#F7F5F1"
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#2E8B5A"
       },
       "permissions": [
         "android.permission.CAMERA",

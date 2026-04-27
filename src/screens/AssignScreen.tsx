@@ -52,10 +52,16 @@ export function AssignScreen({ navigation, route }: Props) {
   const unassigned = items.filter(it => it.assignedTo.length === 0);
   const assigned   = items.filter(it => it.assignedTo.length > 0);
 
+  function splitEqually() {
+    const allIds = selectedContacts.map(c => c.id);
+    setItems(prev => prev.map(it => ({ ...it, assignedTo: allIds })));
+  }
+
   function handleContinue() {
     navigation.navigate('Summary', {
       billData: { ...billData, items },
       selectedContacts,
+      editingRecordId: route.params.editingRecordId,
     });
   }
 
@@ -188,7 +194,14 @@ export function AssignScreen({ navigation, route }: Props) {
           )}
           <Text style={styles.progressText}>{assigned.length} of {items.length} done</Text>
         </View>
-        <PrimaryBtn onPress={handleContinue}>See the split →</PrimaryBtn>
+        <View style={styles.bottomBtns}>
+          <TouchableOpacity style={styles.equallyBtn} onPress={splitEqually} activeOpacity={0.75}>
+            <Text style={styles.equallyBtnText}>Split equally</Text>
+          </TouchableOpacity>
+          <View style={{ flex: 1 }}>
+            <PrimaryBtn onPress={handleContinue}>See the split →</PrimaryBtn>
+          </View>
+        </View>
       </View>
 
       {/* Assignment modal */}
@@ -304,6 +317,9 @@ const styles = StyleSheet.create({
 
   bottomBar:    { padding: 16, paddingBottom: 24, borderTopWidth: 1, borderColor: T.line, backgroundColor: T.bg, gap: 8 },
   bottomStatus: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 4 },
+  bottomBtns:   { flexDirection: 'row', gap: 10 },
+  equallyBtn:   { paddingHorizontal: 16, borderRadius: 14, borderWidth: 1, borderColor: T.line2, alignItems: 'center', justifyContent: 'center' },
+  equallyBtnText: { fontSize: 13, fontFamily: F.sans600, color: T.ink2 },
   warnText:     { fontSize: 11, color: T.warn, fontFamily: F.sans700, letterSpacing: 0.4, textTransform: 'uppercase' },
   okText:       { fontSize: 11, color: T.accent, fontFamily: F.sans700, letterSpacing: 0.4 },
   progressText: { fontSize: 12, color: T.ink2, fontFamily: F.sans600 },

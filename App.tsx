@@ -26,7 +26,8 @@ import { ReviewScreen }     from './src/screens/ReviewScreen';
 import { ContactsScreen }   from './src/screens/ContactsScreen';
 import { AssignScreen }     from './src/screens/AssignScreen';
 import { SummaryScreen }    from './src/screens/SummaryScreen';
-import { SettingsScreen }   from './src/screens/SettingsScreen';
+import { SettingsScreen }    from './src/screens/SettingsScreen';
+import { SplitDetailScreen } from './src/screens/SplitDetailScreen';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
@@ -60,7 +61,8 @@ export default function App() {
           <Stack.Screen name="Contacts"   component={ContactsScreen} />
           <Stack.Screen name="Assign"     component={AssignScreen} />
           <Stack.Screen name="Summary"    component={SummaryScreen} />
-          <Stack.Screen name="Settings"   component={SettingsScreen} />
+          <Stack.Screen name="Settings"    component={SettingsScreen} />
+          <Stack.Screen name="SplitDetail" component={SplitDetailScreen} />
         </Stack.Navigator>
       </NavigationContainer>
     </SafeAreaProvider>
